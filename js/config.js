@@ -4,9 +4,9 @@
 //  The "anon public" key is meant to be public: it's safe here.
 //  NEVER put the "service_role" / secret key in this file.
 // =============================================================
-export const SUPABASE_URL = '';        // e.g. 'https://abcdxyz.supabase.co'
-export const SUPABASE_ANON_KEY = '';   // the long "anon public" / "publishable" key
-export const OWNER_EMAIL = '';         // the email of the owner user you create in Supabase
+export const SUPABASE_URL = 'https://fmqhzqerrlkntepvgtuj.supabase.co/rest/v1/';        // e.g. 'https://abcdxyz.supabase.co'
+export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZtcWh6cWVycmxrbnRlcHZndHVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNzA5MTQsImV4cCI6MjExMTY0NjkxNH0.KmoBniRhldb1mJFOqqYzDHx5mfI5UTcTJF8AfpHsDss';   // the long "anon public" / "publishable" key
+export const OWNER_EMAIL = 'shadysameh701@gmail.com';         // the email of the owner user you create in Supabase
 
 // Clinic details shown on the customer pages
 export const CLINIC = {
