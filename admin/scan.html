@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>Scan card · Loyalty · Dr. Shady Sameh</title>
+<meta name="theme-color" content="#0c0507" />
+<link rel="icon" href="../img/logo.png" />
+<link rel="apple-touch-icon" href="../img/logo.png" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../css/brand.css" />
+<link rel="stylesheet" href="../css/admin.css" />
+<style>
+  main{max-width:520px;margin:0 auto;padding:0 16px 40px;display:grid;gap:14px}
+  #reader{border-radius:22px;overflow:hidden;background:#000;border:1px solid var(--line)}
+  .cam-off{aspect-ratio:1;max-width:100%;display:grid;place-items:center;text-align:center;padding:30px;border-radius:22px;border:1px dashed var(--line);background:rgba(255,255,255,.02)}
+  .cam-off p{color:var(--muted);font-size:14px;margin-bottom:14px}
+  .cam-btns{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .cam-btns label{cursor:pointer}
+  .manual{display:flex;gap:8px}
+  .manual input{padding:13px 14px;font-size:15px}
+  h1{font-size:34px;font-weight:900;letter-spacing:-.04em;text-transform:uppercase;line-height:1}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="logo"><em>Dr.</em> Shady Sameh</span>
+  <a class="btn ghost small" href="./">Dashboard</a>
+</header>
+
+<main>
+  <h1>Scan <em class="sheen" style="text-transform:none">a card</em></h1>
+  <section id="scanArea">
+    <div class="cam-off" id="camOff">
+      <div>
+        <p>Point the camera at the QR code on the customer's loyalty card.</p>
+        <div class="cam-btns">
+          <button class="btn" id="startCam">Start camera</button>
+          <label class="btn ghost" for="photo">Take a photo of the card</label>
+        </div>
+        <input type="file" id="photo" accept="image/*" capture="environment" class="hidden" />
+        <div id="fileReader" class="hidden"></div>
+      </div>
+    </div>
+    <div id="reader" class="hidden"></div>
+  </section>
+  <form class="manual" id="manual">
+    <input id="code" placeholder="Or type SS-0001 or a phone number" aria-label="Member number or phone" autocomplete="off" />
+    <button class="btn ghost" type="submit">Find</button>
+  </form>
+  <div class="msg err" id="err" role="alert"></div>
+  <section class="panel hidden" id="result"></section>
+  <button class="btn ghost hidden" id="next">Scan next card</button>
+</main>
+
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/vendor/html5-qrcode.min.js"></script>
+<script type="module">
+  import { api, DEMO } from '../js/api.js';
+  import { demoBanner } from '../js/common.js';
+  import { renderCustomer } from '../js/customer-panel.js';
+  const $ = (s) => document.querySelector(s);
+  let scanner = null, busy = false;
+
+  if (DEMO) demoBanner(true).querySelector('#resetDemo').onclick = () => { api.resetDemo(); location.reload(); };
+  if (!(await api.isOwner())) location.replace('./');
+
+  const showErr = (m) => { $('#err').textContent = m; $('#err').classList.toggle('show', !!m); };
+
+  async function startCam() {
+    showErr('');
+    $('#camOff').classList.add('hidden'); $('#reader').classList.remove('hidden');
+    try {
+      scanner ||= new Html5Qrcode('reader', { verbose: false });
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.7); return { width: s, height: s }; } }, onScan);
+    } catch (e) {
+      $('#reader').classList.add('hidden'); $('#camOff').classList.remove('hidden');
+      showErr(location.protocol === 'https:' || location.hostname === 'localhost'
+        ? 'Could not open the camera. Allow camera access for this site in your browser settings, or type the member number below.'
+        : 'The live camera only works on the https:// address of the site.')
+        + ' You can also tap "Take a photo of the card".';
+    }
+  }
+  async function stopCam() { if (scanner?.isScanning) await scanner.stop().catch(() => {}); $('#reader').classList.add('hidden'); }
+
+  async function onScan(text) {
+    if (busy) return;
+    busy = true;
+    navigator.vibrate?.(60);
+    await stopCam();
+    await find(text);
+  }
+
+  async function find(code) {
+    showErr('');
+    try {
+      const c = await api.lookup(code.trim());
+      $('#scanArea').classList.add('hidden'); $('#manual').classList.add('hidden');
+      $('#result').classList.remove('hidden'); $('#next').classList.remove('hidden');
+      await renderCustomer($('#result'), c.id, { compact: true, onChange: (u) => { if (!u) reset(); } });
+      $('#result').querySelector('[data-a="stamp"],[data-a="redeem"],[data-a="approve"]')?.focus();
+    } catch (e) {
+      showErr(e.message);
+      busy = false;
+      $('#camOff').classList.remove('hidden');
+    }
+  }
+
+  function reset() {
+    busy = false;
+    $('#result').classList.add('hidden'); $('#next').classList.add('hidden');
+    $('#scanArea').classList.remove('hidden'); $('#manual').classList.remove('hidden');
+    $('#code').value = '';
+    startCam();
+  }
+
+  // Backup for phones/browsers that block the live camera: read the QR code from a photo.
+  $('#photo').onchange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || busy) return;
+    showErr('');
+    try {
+      const text = await new Html5Qrcode('fileReader', { verbose: false }).scanFile(file, false);
+      busy = true;
+      navigator.vibrate?.(60);
+      await stopCam();
+      await find(text);
+    } catch {
+      showErr('No QR code found in that photo. Hold the phone closer so the code fills most of the picture, or type the member number below.');
+    }
+  };
+
+  $('#startCam').onclick = startCam;
+  $('#next').onclick = reset;
+  $('#manual').onsubmit = (e) => { e.preventDefault(); if ($('#code').value.trim()) { stopCam(); find($('#code').value); } };
+</script>
+</body>
+</html>

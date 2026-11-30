@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>My loyalty card · Dr. Shady Sameh</title>
+<meta name="theme-color" content="#0c0507" />
+<link rel="icon" href="img/logo.png" />
+<link rel="apple-touch-icon" href="img/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/brand.css" />
+<style>
+  main{max-width:460px;margin:0 auto;padding:0 18px 50px;display:grid;gap:18px}
+  .hello{font-family:var(--serif);font-style:italic;font-size:30px;line-height:1.05}
+  .status{font-size:15px;color:var(--ink2)}
+  .status b{color:var(--accent2);font-weight:600}
+  .qrbox{background:#fff;border-radius:22px;padding:18px;display:grid;justify-items:center;gap:8px;color:#0c0507}
+  .qrbox img{width:min(240px,70vw);height:auto;image-rendering:pixelated}
+  .qrbox small{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b5552}
+  .note{border-radius:20px;padding:16px 18px;font-size:14.5px}
+  .note h2{font-size:20px;font-weight:900;letter-spacing:-.02em;text-transform:uppercase;margin-bottom:4px}
+  .note.ready{background:linear-gradient(120deg,rgba(255,199,161,.16),rgba(255,90,110,.16));border:1px solid rgba(255,199,161,.4)}
+  .note.pending{background:rgba(255,207,112,.08);border:1px solid rgba(255,207,112,.35);color:#ffe7b5}
+  .note.rejected{background:rgba(255,90,110,.08);border:1px solid rgba(255,90,110,.35);color:#ffd0d6}
+  .contact{display:flex;gap:10px} .contact .btn{flex:1}
+  .small-note{font-size:13px;color:var(--muted);text-align:center}
+  .lcard.dim .stamps{opacity:.45}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="./" style="text-decoration:none"><em>Dr.</em> Shady Sameh</a>
+  <span class="kicker">Loyalty card</span>
+</header>
+<main id="app" aria-live="polite"><p class="small-note">Loading your card…</p></main>
+
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script type="module">
+  import { api, DEMO } from './js/api.js';
+  import { stampsHtml, esc, myCard, cardUrl, demoBanner } from './js/common.js';
+  import { CLINIC } from './js/config.js';
+  if (DEMO) demoBanner(false);
+
+  const params = new URLSearchParams(location.search);
+  const token = params.get('c') || myCard.get();
+  const app = document.getElementById('app');
+  let last = null, qrSrc = '';
+
+  function qr(text) {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createDataURL(8, 2);
+  }
+
+  async function load() {
+    if (!token) {
+      app.innerHTML = `<p class="status">No card on this phone yet.</p><a class="btn" href="./#register">Register for a card</a>`;
+      return;
+    }
+    let c;
+    try { c = await api.getCard(token); } catch (e) { if (!last) app.innerHTML = `<p class="small-note">${esc(e.message)}</p>`; return; }
+    if (!c) { myCard.clear(); app.innerHTML = `<p class="status">This card link isn't valid any more. Ask reception to send you your card link, or register again.</p><a class="btn" href="./#register">Register</a>`; return; }
+    myCard.set(token);
+    const key = JSON.stringify(c);
+    if (key === last) return;
+    const pop = last && JSON.parse(last).stamps < c.stamps ? c.stamps - 1 : -1;
+    last = key;
+    qrSrc ||= qr(cardUrl(token));
+    const left = c.goal - c.stamps, ready = c.status === 'active' && left === 0, first = c.name.split(' ')[0];
+    const stateNote = c.status === 'pending'
+      ? `<div class="note pending"><h2>Waiting for approval</h2>Show this card at reception on your next visit. The clinic approves it in seconds, then you start collecting stamps.</div>`
+      : c.status === 'rejected'
+      ? `<div class="note rejected"><h2>Card not active</h2>Please contact the clinic about your loyalty card.</div>`
+      : ready ? `<div class="note ready"><div class="kicker" style="color:var(--accent2)">Reward unlocked</div><h2>Your next GIT service is free</h2>Show this card at reception on your next visit.</div>` : '';
+    app.innerHTML = `
+      <div>
+        <div class="hello">${params.get('new') ? 'Welcome' : 'Hi'}, <span class="sheen">${esc(first)}</span></div>
+        <p class="status">${c.status !== 'active' ? 'Your loyalty card is ready.' : ready ? `You've collected all ${c.goal} stamps.` : `<b>${left}</b> more ${left === 1 ? 'visit' : 'visits'} until your <b>free GIT service</b>.`}</p>
+      </div>
+      ${stateNote}
+      <div class="lcard${c.status === 'active' ? '' : ' dim'}">
+        <div class="lcard-head"><span class="logo"><em>Dr.</em> Shady Sameh</span><span class="t">The GIT Doctor</span></div>
+        ${stampsHtml(c.stamps, c.goal, pop)}
+        <div class="lcard-foot"><div><div class="lcard-no">${esc(c.memberNo)}</div><div class="lcard-name">${esc(c.name)}</div></div><div class="lcard-no">${c.stamps} / ${c.goal}</div></div>
+      </div>
+      <div class="qrbox"><img src="${qrSrc}" alt="Your loyalty card code" /><small>Show at reception · ${esc(c.memberNo)}</small></div>
+      <p class="small-note">Tip: add this page to your home screen (browser menu → Add to Home screen) so your card is one tap away.</p>
+      <div class="contact">
+        <a class="btn ghost small" href="tel:+${CLINIC.whatsapp}">Call clinic</a>
+        <a class="btn ghost small" href="https://wa.me/${CLINIC.whatsapp}" target="_blank" rel="noopener">Book on WhatsApp</a>
+      </div>
+      <p class="small-note">${esc(CLINIC.address)} · ${esc(CLINIC.hours)}<br/>Keep this link private: it's your personal card.</p>`;
+  }
+  load();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  setInterval(() => { if (!document.hidden) load(); }, 20000);
+</script>
+</body>
+</html>

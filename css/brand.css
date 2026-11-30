@@ -1,0 +1,65 @@
+/* Brand: Dr. Shady Sameh, The GIT Doctor (from the clinic website) */
+:root{
+  --bg:#0c0507; --bg2:#160a0d; --bg3:#2a0d14; --ink:#f6ece8; --ink2:#dccac6; --muted:#b59d9a; --line:rgba(246,236,232,.14);
+  --accent:#ff5a6e; --accent2:#ffc7a1; --good:#8fe3a8; --warn:#ffcf70; --bad:#ff8a8a;
+  --sans:"Inter Tight",Helvetica,Arial,sans-serif; --serif:"Instrument Serif","Times New Roman",serif;
+  --sheen:linear-gradient(100deg,#ffe0cc 0%,#ff7d8f 45%,#ffc7a1 80%);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{color-scheme:dark}
+body{min-height:100vh;background:radial-gradient(120% 80% at 75% 10%,#2a0d14 0%,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
+a{color:inherit}
+em{font-family:var(--serif);font-style:italic;font-weight:400}
+button{font:inherit;cursor:pointer}
+.sheen{background:var(--sheen);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s linear infinite}
+@keyframes sheen{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sheen{animation:none}}
+
+.logo{font-weight:900;font-size:17px;letter-spacing:-.04em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.logo em{text-transform:none;letter-spacing:0;color:var(--accent)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px clamp(18px,3vw,40px)}
+.kicker{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:14px;letter-spacing:.02em;text-transform:uppercase;padding:15px 22px;border-radius:99px;border:0;background:var(--accent);color:#1a0508;box-shadow:0 10px 40px -12px rgba(255,90,110,.8);transition:transform .2s,box-shadow .2s,opacity .2s;text-decoration:none}
+.btn:hover{transform:translateY(-1px);box-shadow:0 14px 50px -10px rgba(255,90,110,1)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.ghost{background:rgba(255,255,255,.04);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{background:rgba(255,90,110,.14);border-color:rgba(255,90,110,.5)}
+.btn.peach{background:var(--accent2);box-shadow:0 10px 40px -12px rgba(255,199,161,.8)}
+.btn.small{padding:9px 14px;font-size:12px}
+.btn svg{width:18px;height:18px}
+
+/* forms */
+label{display:flex;flex-direction:column;gap:6px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+input,textarea{font:inherit;font-size:16px;letter-spacing:0;text-transform:none;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:14px 16px;outline:none;width:100%;transition:border-color .2s,background .2s}
+input:focus,textarea:focus{border-color:var(--accent);background:rgba(255,90,110,.07)}
+.check{flex-direction:row;align-items:flex-start;gap:10px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink2);line-height:1.45}
+.check input{width:18px;height:18px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.msg{padding:13px 16px;border-radius:14px;font-size:14px;display:none}
+.msg.show{display:block}
+.msg.err{background:rgba(255,90,110,.1);border:1px solid rgba(255,90,110,.4);color:#ffd0d6}
+.msg.ok{background:rgba(143,227,168,.1);border:1px solid rgba(143,227,168,.35);color:#c9f5d4}
+
+/* the loyalty card visual */
+.lcard{position:relative;border-radius:26px;padding:24px;background:radial-gradient(120% 120% at 85% 0%,#3a1019 0%,#160a0d 55%,#0c0507 100%);border:1px solid rgba(255,199,161,.18);box-shadow:0 30px 80px -30px rgba(255,90,110,.45),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}
+.lcard::after{content:"";position:absolute;inset:-40% -20% auto auto;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,90,110,.18),transparent);pointer-events:none}
+.lcard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:22px}
+.lcard-head .t{font-family:var(--serif);font-style:italic;font-size:20px;color:var(--accent2);line-height:1}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(6px,2vw,12px)}
+.stamp{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:2px dashed rgba(246,236,232,.28);background:rgba(246,236,232,.03);font-weight:900;font-size:clamp(14px,4vw,20px);color:rgba(246,236,232,.3);position:relative}
+.stamp.reward{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent2);font-size:clamp(14px,3.6vw,19px)}
+.stamp.on{border:2.5px solid var(--accent);background:#2a0d14;box-shadow:0 0 22px -4px rgba(255,90,110,.7)}
+.stamp.on svg{width:52%;height:52%}
+.stamp.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.lcard-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:22px}
+.lcard-name{font-weight:800;font-size:18px;letter-spacing:-.02em}
+.lcard-no{font-size:12px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;font-variant-numeric:tabular-nums}
+
+.demo-banner{font-size:12.5px;text-align:center;padding:8px 16px;background:rgba(255,207,112,.1);border-bottom:1px solid rgba(255,207,112,.3);color:#ffe7b5}
+.demo-banner b{color:var(--warn)}
+.demo-banner code{background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
+.demo-banner button{background:none;border:0;color:var(--accent2);text-decoration:underline;padding:0;font-size:inherit}
+.hidden{display:none!important}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}

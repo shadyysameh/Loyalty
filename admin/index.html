@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
+<title>Owner dashboard · Loyalty · Dr. Shady Sameh</title>
+<meta name="theme-color" content="#0c0507" />
+<link rel="icon" href="../img/logo.png" />
+<link rel="apple-touch-icon" href="../img/logo.png" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../css/brand.css" />
+<link rel="stylesheet" href="../css/admin.css" />
+<style>
+  .login{min-height:80vh;display:grid;place-items:center;padding:20px}
+  .login form{width:min(380px,100%);display:grid;gap:16px;background:rgba(12,5,7,.65);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:24px;padding:28px}
+  .login h1{font-size:44px;font-weight:900;letter-spacing:-.05em;line-height:.9;text-transform:uppercase}
+  .login .btn{width:100%}
+</style>
+</head>
+<body>
+<!-- ============ LOGIN ============ -->
+<section class="login hidden" id="loginView">
+  <form id="loginForm">
+    <span class="logo"><em>Dr.</em> Shady Sameh</span>
+    <h1>Owner<br/><em class="sheen" style="text-transform:none">login</em></h1>
+    <label for="pw">Password<input type="password" id="pw" autocomplete="current-password" required /></label>
+    <div class="msg err" id="loginErr" role="alert"></div>
+    <button class="btn" type="submit" id="loginBtn">Log in</button>
+    <a href="../" style="font-size:13px;color:var(--muted);text-align:center">← Back to the customer page</a>
+  </form>
+</section>
+
+<!-- ============ DASHBOARD ============ -->
+<div class="hidden" id="dashView">
+<header class="topbar">
+  <div><span class="logo"><em>Dr.</em> Shady Sameh</span><span class="where">Owner dashboard</span></div>
+  <nav>
+    <a class="btn small" href="scan.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+      Scan card</a>
+    <a class="btn ghost small" href="poster.html">Sign-up poster</a>
+    <button class="btn ghost small hide-m" id="exportCsv">Export CSV</button>
+    <button class="btn ghost small" id="logout">Log out</button>
+  </nav>
+</header>
+
+<div class="wrap">
+  <section class="tiles" id="tiles" aria-label="Summary"></section>
+
+  <section class="panel hidden" id="pendingPanel" style="margin-bottom:14px">
+    <h2>Waiting for approval</h2>
+    <div class="pend" id="pendingList"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel">
+      <h2>Visits · last 14 days</h2>
+      <div class="chart" id="chart"></div>
+      <table class="sr-only" id="chartTable"></table>
+    </div>
+    <div class="panel">
+      <h2>Rewards waiting</h2>
+      <div id="attention"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tools">
+      <input type="search" id="q" placeholder="Search name, phone or SS-0001" aria-label="Search customers" />
+      <div class="chips" role="group" aria-label="Filter">
+        <button class="chip on" data-f="all">All</button>
+        <button class="chip" data-f="pending">Waiting</button>
+        <button class="chip" data-f="ready">Reward ready</button>
+        <button class="chip" data-f="inactive">Not seen 60+ days</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Member</th><th>Name</th><th class="hide-m">Phone</th><th>Stamps</th><th>Last visit</th><th class="hide-m">Free services</th><th class="hide-m">Registered</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer" aria-label="Customer details"><button class="x" id="close" aria-label="Close">×</button><div id="drawerBody"></div></aside>
+</div>
+
+<script src="../js/vendor/supabase.js"></script>
+<script type="module">
+  import { api, DEMO } from '../js/api.js';
+  import { esc, ago, fmtDate, demoBanner } from '../js/common.js';
+  import { renderCustomer } from '../js/customer-panel.js';
+  const $ = (s) => document.querySelector(s);
+  let customers = [], filter = 'all', goal = 5;
+
+  if (DEMO) demoBanner(true).querySelector('#resetDemo').onclick = () => { api.resetDemo(); location.reload(); };
+
+  /* ---------- login ---------- */
+  async function start() {
+    if (await api.isOwner()) { $('#loginView').classList.add('hidden'); $('#dashView').classList.remove('hidden'); refresh(); }
+    else { $('#dashView').classList.add('hidden'); $('#loginView').classList.remove('hidden'); $('#pw').focus(); }
+  }
+  $('#loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('#loginErr').classList.remove('show'); $('#loginBtn').disabled = true;
+    try { await api.login($('#pw').value); $('#pw').value = ''; await start(); }
+    catch (ex) { $('#loginErr').textContent = ex.message; $('#loginErr').classList.add('show'); }
+    finally { $('#loginBtn').disabled = false; }
+  };
+  $('#logout').onclick = async () => { await api.logout(); location.reload(); };
+
+  /* ---------- dashboard ---------- */
+  async function refresh() {
+    try { await Promise.all([loadStats(), loadCustomers()]); }
+    catch (e) { if (/log in/i.test(e.message)) start(); else console.error(e); }
+  }
+
+  async function loadStats() {
+    const s = await api.stats();
+    goal = s.goal;
+    const tile = (k, v, sub, cls = '') => `<div class="panel tile ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+    $('#tiles').innerHTML =
+      tile('Waiting for approval', s.pending, s.pending ? 'new registrations to check' : 'all caught up', s.pending ? 'attn' : '') +
+      tile('Customers', s.customers, `+${s.newThisWeek} registered this week`) +
+      tile('Stamps given', s.stampsThisWeek, 'last 7 days') +
+      tile('Rewards ready', s.rewardsReady, 'waiting for their free service', s.rewardsReady ? 'hl' : '') +
+      tile('Free services given', s.redeemedTotal, `${s.redeemedThisMonth} in the last 30 days`) +
+      tile('Not seen lately', s.inactive, 'no visit in 60+ days');
+    drawChart(s.visitsByDay);
+  }
+
+  function drawChart(days) {
+    const max = Math.max(4, ...days.map((d) => d.visits));
+    const top = Math.ceil(max / 4) * 4;
+    const chart = $('#chart');
+    const label = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const wd = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' });
+    let grid = '';
+    for (const v of [top / 2, top]) grid += `<div class="grid" style="bottom:${26 + (v / top) * 164}px"><span>${v}</span></div>`;
+    chart.innerHTML = grid + days.map((d, i) => `
+      <div class="col" data-i="${i}" tabindex="0">
+        <div class="bar" style="height:${(d.visits / top) * 100}%"></div>
+        ${i % 2 === 1 || i === days.length - 1 ? `<span class="lbl">${i === days.length - 1 ? 'Today' : label(d.date)}</span>` : ''}
+      </div>`).join('') + '<div class="tip" id="tip"></div>';
+    const tip = $('#tip');
+    const show = (col) => {
+      const d = days[col.dataset.i];
+      tip.innerHTML = `<b>${d.visits} ${d.visits === 1 ? 'visit' : 'visits'}</b>${wd(d.date)} ${label(d.date)}`;
+      const r = chart.getBoundingClientRect(), cr = col.getBoundingClientRect();
+      tip.style.left = cr.left - r.left + cr.width / 2 + 'px';
+      tip.style.top = Math.max(cr.bottom - r.top - 26 - col.querySelector('.bar').offsetHeight - 8, 30) + 'px';
+      tip.style.opacity = 1;
+    };
+    chart.querySelectorAll('.col').forEach((col) => { col.onmouseenter = col.onfocus = col.onclick = () => show(col); });
+    chart.onmouseleave = () => (tip.style.opacity = 0);
+    $('#chartTable').innerHTML = '<caption>Visits per day (stamps and redemptions)</caption><tr><th>Date</th><th>Visits</th></tr>' + days.map((d) => `<tr><td>${d.date}</td><td>${d.visits}</td></tr>`).join('');
+  }
+
+  const inactive = (c) => c.status === 'active' && Date.now() - Date.parse(c.lastVisitAt || c.createdAt) > 60 * 864e5;
+
+  async function loadCustomers() {
+    customers = await api.customers($('#q').value);
+    drawRows();
+    const pend = customers.filter((c) => c.status === 'pending');
+    $('#pendingPanel').classList.toggle('hidden', !pend.length);
+    $('#pendingList').innerHTML = pend.map((c) => `
+      <div class="pend-row">
+        <div class="who" data-id="${c.id}" style="cursor:pointer"><b>${esc(c.name)}</b><span>${esc(c.phone)} · ${c.memberNo} · registered ${ago(c.createdAt)}</span></div>
+        <div class="acts"><button class="btn small" data-approve="${c.id}">Approve</button><button class="btn ghost small" data-id="${c.id}">Details</button></div>
+      </div>`).join('');
+    const ready = customers.filter((c) => c.rewardReady);
+    $('#attention').innerHTML = ready.length
+      ? ready.slice(0, 6).map((c) => `<p style="margin-bottom:10px;cursor:pointer" data-id="${c.id}"><b>${esc(c.name)}</b> <span class="mono">${c.memberNo}</span><br/><span style="color:var(--accent2);font-size:13px">Free GIT service ready</span></p>`).join('')
+      : `<p style="color:var(--muted);font-size:14px">No rewards waiting. Customers with 5 stamps appear here so you can give them their free service.</p>`;
+  }
+
+  function drawRows() {
+    const list = customers.filter((c) => filter === 'all' || (filter === 'pending' ? c.status === 'pending' : filter === 'ready' ? c.rewardReady : inactive(c)));
+    const dots = (n) => `<span class="dots" aria-label="${n} of ${goal}">${Array.from({ length: goal }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+    const badge = (c) => c.status === 'pending' ? '<span class="badge warn">Waiting</span>' : c.status === 'rejected' ? '<span class="badge bad">Rejected</span>' : c.rewardReady ? '<span class="badge">Ready</span>' : '';
+    $('#rows').innerHTML = list.length ? list.map((c) => `
+      <tr data-id="${c.id}">
+        <td class="mono">${c.memberNo}</td>
+        <td><b>${esc(c.name)}</b>${badge(c)}</td>
+        <td class="hide-m mono">${esc(c.phone)}</td>
+        <td>${dots(c.stamps)} <span class="mono">&nbsp;${c.stamps}/${goal}</span></td>
+        <td>${c.status === 'pending' ? '—' : ago(c.lastVisitAt)}</td>
+        <td class="num hide-m">${c.rewardsRedeemed}</td>
+        <td class="hide-m mono">${fmtDate(c.createdAt)}</td>
+      </tr>`).join('')
+      : `<tr><td colspan="7" class="empty">${customers.length ? 'No customers match this filter.' : 'No customers yet. Print the sign-up poster and put it at reception.'}</td></tr>`;
+  }
+
+  /* ---------- drawer ---------- */
+  const open = async (id) => {
+    $('#drawer').classList.add('open'); $('#drawerBg').classList.add('open');
+    $('#drawerBody').innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+    try { await renderCustomer($('#drawerBody'), id, { onChange: (c) => { if (!c) close(); refresh(); } }); }
+    catch (e) { $('#drawerBody').innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
+  };
+  const close = () => { $('#drawer').classList.remove('open'); $('#drawerBg').classList.remove('open'); };
+  document.addEventListener('click', async (e) => {
+    const ap = e.target.closest('[data-approve]');
+    if (ap) { ap.disabled = true; try { await api.approve(Number(ap.dataset.approve)); } catch (ex) { alert(ex.message); } refresh(); return; }
+    const r = e.target.closest('[data-id]');
+    if (r && !e.target.closest('#drawer')) open(Number(r.dataset.id));
+  });
+  $('#close').onclick = close; $('#drawerBg').onclick = close;
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
+
+  document.querySelectorAll('.chip').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
+    filter = b.dataset.f; drawRows();
+  });
+  let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(loadCustomers, 250); };
+
+  $('#exportCsv').onclick = async () => {
+    const list = await api.customers('');
+    const esc2 = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = list.map((c) => [c.memberNo, c.name, c.phone, c.status, c.stamps, c.totalStamps, c.rewardsRedeemed, c.createdAt, c.lastVisitAt ?? '', c.notes].map(esc2).join(','));
+    const csv = '﻿' + ['Member,Name,Phone,Status,Stamps,Total stamps,Free services,Registered,Last visit,Notes', ...rows].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `loyalty-customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  start();
+  setInterval(() => { if (!document.hidden && !$('#dashView').classList.contains('hidden') && !$('#drawer').classList.contains('open')) refresh(); }, 30000);
+</script>
+</body>
+</html>

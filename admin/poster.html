@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Sign-up poster · Loyalty</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../css/brand.css" />
+<style>
+  body{display:grid;place-items:center;padding:24px;gap:16px}
+  .bar{display:flex;gap:8px}
+  .poster{width:min(560px,100%);aspect-ratio:1/1.414;border-radius:28px;padding:44px 40px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;background:radial-gradient(120% 80% at 75% 10%,#2a0d14 0%,#0c0507 60%);border:1px solid var(--line);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .poster .t{font-family:var(--serif);font-style:italic;font-size:30px;color:var(--accent2);line-height:1}
+  .poster h1{font-size:clamp(40px,11vw,64px);font-weight:900;letter-spacing:-.055em;line-height:.86;text-transform:uppercase}
+  .poster p{font-size:17px;color:var(--ink2);max-width:380px}
+  .poster p b{color:var(--accent2)}
+  .qr{background:#fff;border-radius:22px;padding:16px;margin-top:auto}
+  .qr img{width:230px;height:230px;display:block;image-rendering:pixelated}
+  .poster small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);word-break:break-all}
+  @media print{.bar{display:none}body{padding:0;background:#0c0507}.poster{width:100%;border:0;border-radius:0}}
+</style>
+</head>
+<body>
+  <div class="bar"><a class="btn ghost small" href="./">Back</a><button class="btn small" onclick="print()">Print</button></div>
+  <div class="poster">
+    <span class="logo"><em>Dr.</em> Shady Sameh</span>
+    <div class="t">The GIT Doctor</div>
+    <h1>Five visits.<br/>One <em class="sheen" style="text-transform:none">free.</em></h1>
+    <p>Scan to register for your <b>loyalty card</b>. Collect 5 stamps and get a <b>free GIT service</b>.</p>
+    <div class="qr"><img id="qr" alt="Registration QR code" /></div>
+    <small id="url"></small>
+  </div>
+<script src="../js/vendor/qrcode.js"></script>
+<script type="module">
+  import { SITE_ROOT } from '../js/common.js';
+  const url = SITE_ROOT + '#register';
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  document.getElementById('qr').src = q.createDataURL(10, 2);
+  document.getElementById('url').textContent = SITE_ROOT.replace(/^https?:\/\//, '').replace(/\/$/, '');
+</script>
+</body>
+</html>
